@@ -87,8 +87,22 @@ func TestGameAPIValidatesAndPlaysAMove(t *testing.T) {
 	if err := json.NewDecoder(moveRecorder.Body).Decode(&played); err != nil {
 		t.Fatalf("decode move response: %v", err)
 	}
-	if played.Board[0][0] != "X" || len(availableMoves(played.Board)) != 7 {
-		t.Fatal("expected both the player and computer move to be recorded")
+	if played.Board[0][0] != "X" || len(availableMoves(played.Board)) != 8 {
+		t.Fatal("expected only the player move to be recorded before the computer turn")
+	}
+
+	computerMove := httptest.NewRequest(http.MethodPost, "/api/games/"+created.ID+"/computer-move", bytes.NewBufferString("{}"))
+	computerRecorder := httptest.NewRecorder()
+	store.handleGame(computerRecorder, computerMove)
+	if computerRecorder.Code != http.StatusOK {
+		t.Fatalf("expected computer move status 200; got %d", computerRecorder.Code)
+	}
+	var afterComputerMove gameSnapshot
+	if err := json.NewDecoder(computerRecorder.Body).Decode(&afterComputerMove); err != nil {
+		t.Fatalf("decode computer move response: %v", err)
+	}
+	if len(availableMoves(afterComputerMove.Board)) != 7 {
+		t.Fatal("expected the computer move to be recorded")
 	}
 
 invalid := httptest.NewRequest(http.MethodPost, "/api/games", bytes.NewBufferString(`{"size":8,"playerMark":"X","first":"player","difficulty":"easy"}`))

@@ -5,6 +5,7 @@ const resultModal = $("#result-modal");
 const statsKey = "tic-tac-glow-session-stats";
 let game = null;
 let countedGame = null;
+let computerTimer = null;
 
 const defaultStats = { wins: 0, losses: 0, draws: 0, streak: 0 };
 let stats = { ...defaultStats, ...readStats() };
@@ -52,7 +53,7 @@ function renderGame() {
   indicator.setAttribute("aria-label", game.status === "complete" ? "Match complete" : (playerTurn ? "Your" : "Computer") + " turn");
   $("#match-label").textContent = game.size + " × " + game.size + " · you are " + game.playerMark + " · " + (game.difficulty || "hard") + " mode";
   $("#status").textContent = game.status === "complete" ? resultHeading() : playerTurn ? "Your move." : "Computer thinking…";
-  $("#hint").textContent = game.status === "complete" ? "Ready for another round?" : playerTurn ? "Pick an open square." : "The computer has made its move.";
+  $("#hint").textContent = game.status === "complete" ? "Ready for another round?" : playerTurn ? "Pick an open square." : "The computer is choosing a square…";
 
   if (game.status === "complete") finishMatch();
 }
@@ -84,6 +85,7 @@ async function startGame(event) {
   try {
     game = await request("/api/games", { method: "POST", body: JSON.stringify({ size: Number(form.get("size")), playerMark: form.get("mark"), first: form.get("first"), difficulty }) });
     game.difficulty = difficulty;
+    clearTimeout(computerTimer);
     countedGame = null;
     setupModal.close();
     renderGame();
@@ -94,12 +96,27 @@ async function playMove(row, col) {
   try {
     game = await request("/api/games/" + game.id + "/moves", { method: "POST", body: JSON.stringify({ row, col }) });
     renderGame();
+    if (game.status === "playing" && game.turn === game.computerMark) {
+      scheduleComputerMove(game.id);
+    }
   } catch (error) { $("#hint").textContent = error.message; }
+}
+
+function scheduleComputerMove(gameID) {
+  clearTimeout(computerTimer);
+  computerTimer = setTimeout(async () => {
+    if (!game || game.id !== gameID || game.status !== "playing" || game.turn !== game.computerMark) return;
+    try {
+      game = await request("/api/games/" + game.id + "/computer-move", { method: "POST", body: "{}" });
+      renderGame();
+    } catch (error) { $("#hint").textContent = error.message; }
+  }, 3000);
 }
 
 async function rematch() {
   try {
     const difficulty = game.difficulty;
+    clearTimeout(computerTimer);
     game = await request("/api/games/" + game.id + "/restart", { method: "POST", body: "{}" });
     game.difficulty = difficulty;
     resultModal.close();
@@ -109,7 +126,7 @@ async function rematch() {
 }
 
 $("#setup-form").addEventListener("submit", startGame);
-$("#new-game-button").addEventListener("click", () => setupModal.showModal());
+$("#new-game-button").addEventListener("click", () => { clearTimeout(computerTimer); setupModal.showModal(); });
 $("#change-settings").addEventListener("click", () => { resultModal.close(); setupModal.showModal(); });
 $("#rematch-button").addEventListener("click", rematch);
 $("#reset-stats").addEventListener("click", () => { stats = { ...defaultStats }; saveStats(); });

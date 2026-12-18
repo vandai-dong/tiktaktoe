@@ -133,7 +133,7 @@ func (s *gameStore) handleGames(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *gameStore) handleGame(w http.ResponseWriter, r *http.Request) {
-	// Expected routes: /api/games/{id}/moves and /api/games/{id}/restart.
+	// Expected routes: /api/games/{id}/moves, /computer-move, and /restart.
 	parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/api/games/"), "/")
 	if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
 		writeError(w, http.StatusNotFound, "game route not found")
@@ -164,9 +164,17 @@ func (s *gameStore) handleGame(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, err.Error())
 			return
 		}
-		if g.Status == "playing" {
-			s.playComputer(g)
+		writeJSON(w, http.StatusOK, snapshot(g))
+	case "computer-move":
+		if g.Status != "playing" {
+			writeError(w, http.StatusBadRequest, "this match is already complete")
+			return
 		}
+		if g.Turn != g.Computer {
+			writeError(w, http.StatusBadRequest, "it is not the computer turn")
+			return
+		}
+		s.playComputer(g)
 		writeJSON(w, http.StatusOK, snapshot(g))
 	case "restart":
 		g.Board = emptyBoard(g.Size)

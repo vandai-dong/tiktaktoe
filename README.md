@@ -31,7 +31,8 @@ go test ./...
 The browser calls a server-authoritative JSON API:
 
 - `POST /api/games` creates a game.
-- `POST /api/games/{id}/moves` submits a player move and receives the computer reply.
+- `POST /api/games/{id}/moves` submits a player move.
+- `POST /api/games/{id}/computer-move` makes the computer move; the browser calls it after a three-second thinking delay.
 - `POST /api/games/{id}/restart` resets a game with the same settings.
 
 Games are held in memory and disappear when the server restarts.
