@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#312e81" />
+    <title>Tic-Tac-Glow</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="hero">
+        <a class="brand" href="/" aria-label="Tic-Tac-Glow home"><span>tic</span><i>•</i><span>tac</span><i>•</i><span>glow</span></a>
+        <button class="text-button" id="new-game-button" type="button">New game</button>
+      </header>
+
+      <section class="game-layout" aria-live="polite">
+        <aside class="stats-card" aria-label="Session scoreboard">
+          <p class="eyebrow">This session</p>
+          <div class="stat-row"><span>Wins</span><strong id="wins">0</strong></div>
+          <div class="stat-row"><span>Losses</span><strong id="losses">0</strong></div>
+          <div class="stat-row"><span>Draws</span><strong id="draws">0</strong></div>
+          <div class="streak"><span>🔥</span><div><small>Current streak</small><strong id="streak">0</strong></div></div>
+          <button class="text-button reset-stats" id="reset-stats" type="button">Reset stats</button>
+        </aside>
+
+        <section class="game-card">
+          <div class="game-head">
+            <div><p class="eyebrow" id="match-label">Choose your match</p><h1 id="status">Ready when you are</h1></div>
+            <div class="turn-indicator" id="turn-indicator" aria-label="No active turn">—</div>
+          </div>
+          <div class="board" id="board" aria-label="Tic-tac-toe board"></div>
+          <p class="hint" id="hint">Set up a game to begin.</p>
+        </section>
+      </section>
+    </main>
+
+    <dialog class="setup-modal" id="setup-modal">
+      <form class="setup-card" id="setup-form">
+        <p class="eyebrow">Quick play</p><h1>Make your move.</h1>
+        <p class="setup-copy">Pick your challenge, then take the grid.</p>
+        <fieldset><legend>Board size</legend><div class="choice-row"><label><input type="radio" name="size" value="3" checked />3 × 3</label><label><input type="radio" name="size" value="4" />4 × 4</label><label><input type="radio" name="size" value="5" />5 × 5</label></div></fieldset>
+        <fieldset><legend>Your mark</legend><div class="choice-row"><label><input type="radio" name="mark" value="X" checked />X</label><label><input type="radio" name="mark" value="O" />O</label></div></fieldset>
+        <fieldset><legend>First move</legend><div class="choice-row"><label><input type="radio" name="first" value="player" checked />Me</label><label><input type="radio" name="first" value="computer" />Computer</label></div></fieldset>
+        <fieldset><legend>Computer</legend><div class="choice-row"><label><input type="radio" name="difficulty" value="easy" />Easy</label><label><input type="radio" name="difficulty" value="hard" checked />Hard</label></div></fieldset>
+        <button class="primary-button" type="submit">Start game <span>→</span></button>
+      </form>
+    </dialog>
+
+    <dialog class="result-modal" id="result-modal">
+      <section class="result-card"><span class="result-icon" id="result-icon">✦</span><p class="eyebrow" id="result-eyebrow">Match complete</p><h2 id="result-title">You win!</h2><p id="result-copy">A beautiful line. Play again?</p><div class="result-actions"><button class="primary-button" id="rematch-button" type="button">Rematch <span>↻</span></button><button class="text-button" id="change-settings" type="button">Change settings</button></div></section>
+    </dialog>
+    <script src="app.js"></script>
+  </body>
+</html>
