@@ -1,32 +1,38 @@
-# Tic-Tac-Toe Game
-This is a simple implementation of the Tic-Tac-Toe game in Go. The game allows two players to play against each other on a nxn grid with n being chosen by players.
+# Tic-Tac-Glow
 
-## Features
-* Player vs. Computer: Players will play the game against the computers.
-* Players can choose whether they want to start first.
-* Valid Move Checking: Only valid moves are accepted during gameplay.
-* Win Condition Checking: The game checks for a win condition after each move.
-* Tie Condition Checking: The game checks for a tie condition when the board is full with no winner.
-* Interactive User Interface: The game provides a user-friendly command-line interface for playing.
+A playful, responsive Tic-Tac-Toe web game powered by a small Go server. Challenge the computer on 3×3, 4×4, or 5×5 boards, then keep a local session streak going.
 
-## How to Run
-1. Make sure you have Go installed on your system. If not, you can download and install it from the official Go website: https://golang.org/
-2. Clone or download the Tic-Tac-Toe game repository to your local machine.
-3. Open a terminal or command prompt and navigate to the project's root directory.
-4. Run the following command to start the game:
-```
-go run game.go 
+## Run it
+
+Install [Go](https://go.dev/dl/) 1.18 or newer, then from this directory run:
+
+```sh
+go run game.go
 ```
 
-## How to Play
-1. The game will prompt players to make choices regarding the board size, then will display an empty nxn grid.
-2. The game will next prompt players to choose the symbol they wish to use, and whether they want to take the first turn.
-3. When prompted about players' move location, enter the row and column numbers of the desired cell to place the symbol (x or o) with the format like `0 0` for the top-left cell.
-4. Players and the computer will take turns entering their moves.
-5. The game will validate players' moves and display the updated board.
-6. Play continues until either player or the computer wins, or the game ends in a tie.
+Open [http://localhost:8080](http://localhost:8080) in a browser.
 
-Enjoy playing Tic-Tac-Toe!
+Run the game-rule tests with:
 
-## Acknowledgements
-The game logic and structure are inspired by the classic Tic-Tac-Toe game.
+```sh
+go test ./...
+```
+
+## How it works
+
+- Choose your board size, mark, who goes first, and computer difficulty.
+- A win requires a complete row, column, or diagonal for the selected board size.
+- Easy mode selects a legal move at random.
+- Hard mode is unbeatable on 3×3. On larger boards it takes winning moves, blocks immediate losses, and prioritizes strong central lines.
+- Wins, losses, draws, and streaks are saved for the current browser session only. They are not sent anywhere or retained after the session ends.
+
+## API
+
+The browser calls a server-authoritative JSON API:
+
+- `POST /api/games` creates a game.
+- `POST /api/games/{id}/moves` submits a player move.
+- `POST /api/games/{id}/computer-move` makes the computer move; the browser calls it after a three-second thinking delay.
+- `POST /api/games/{id}/restart` resets a game with the same settings.
+
+Games are held in memory and disappear when the server restarts.
