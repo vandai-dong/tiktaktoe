@@ -6,6 +6,9 @@ const statsKey = "tic-tac-glow-session-stats";
 let game = null;
 let countedGame = null;
 let computerTimer = null;
+let pending = null;
+let starting = false;
+let needsSync = false;
 
 const defaultStats = { wins: 0, losses: 0, draws: 0, streak: 0 };
 let stats = { ...defaultStats, ...readStats() };
@@ -25,7 +28,7 @@ function renderStats() {
 }
 
 async function request(path, options = {}) {
-  const response = await fetch(path, { headers: { "Content-Type": "application/json" }, ...options });
+  const response = await fetch(path, { signal: AbortSignal.timeout(15000), headers: { "Content-Type": "application/json" }, ...options });
   const body = await response.json();
   if (!response.ok) throw new Error(body.error || "Something went wrong. Try again.");
   return body;
@@ -41,7 +44,7 @@ function renderGame() {
     cell.className = "cell " + (mark ? mark.toLowerCase() : "");
     cell.textContent = mark;
     cell.setAttribute("aria-label", mark ? "Row " + (rowIndex + 1) + ", column " + (colIndex + 1) + ": " + mark : "Row " + (rowIndex + 1) + ", column " + (colIndex + 1) + ": empty");
-    cell.disabled = Boolean(mark) || game.status === "complete" || game.turn !== game.playerMark;
+    cell.disabled = Boolean(pending) || needsSync || Boolean(mark) || game.status === "complete" || game.turn !== game.playerMark;
     cell.addEventListener("click", () => playMove(rowIndex, colIndex));
     board.append(cell);
   }));
@@ -55,7 +58,7 @@ function renderGame() {
   $("#status").textContent = game.status === "complete" ? resultHeading() : playerTurn ? "Your move." : "Computer thinking…";
   $("#hint").textContent = game.status === "complete" ? "Ready for another round?" : playerTurn ? "Pick an open square." : "The computer is choosing a square…";
 
-  if (game.status === "complete") finishMatch();
+  if (game.status === "complete" && !setupModal.open) finishMatch();
 }
 
 function resultHeading() {
@@ -78,57 +81,133 @@ function finishMatch() {
   if (!resultModal.open) resultModal.showModal();
 }
 
+function showError(selector, message = "") {
+  const target = $(selector);
+  target.hidden = !message;
+  target.textContent = message;
+}
+
+function post(path, data = {}) {
+  return request(path, { method: "POST", body: JSON.stringify(data) });
+}
+
 async function startGame(event) {
   event.preventDefault();
+  if (starting) return;
+  starting = true;
+  $("#start").disabled = true;
+  showError("#setup-error");
   const form = new FormData($("#setup-form"));
-  const difficulty = form.get("difficulty");
   try {
-    game = await request("/api/games", { method: "POST", body: JSON.stringify({ size: Number(form.get("size")), playerMark: form.get("mark"), first: form.get("first"), difficulty }) });
-    game.difficulty = difficulty;
-    clearTimeout(computerTimer);
+    const next = await post("/api/games", {
+      size: Number(form.get("size")), playerMark: form.get("mark"),
+      first: form.get("first"), difficulty: form.get("difficulty"),
+    });
+    game = next;
+    pending = null;
+    $("#rematch-button").disabled = false;
+    needsSync = false;
     countedGame = null;
+    $("#retry").hidden = true;
+    showError("#result-error");
     setupModal.close();
     renderGame();
-  } catch (error) { $("#hint").textContent = error.message; }
+  } catch (error) {
+    showError("#setup-error", error.message);
+  } finally {
+    starting = false;
+    $("#start").disabled = false;
+  }
 }
 
-async function playMove(row, col) {
-  try {
-    game = await request("/api/games/" + game.id + "/moves", { method: "POST", body: JSON.stringify({ row, col }) });
-    renderGame();
-    if (game.status === "playing" && game.turn === game.computerMark) {
-      scheduleComputerMove(game.id);
-    }
-  } catch (error) { $("#hint").textContent = error.message; }
+function computerTurn() {
+  return game?.status === "playing" && game.turn === game.computerMark;
 }
 
-function scheduleComputerMove(gameID) {
+function scheduleComputerMove() {
   clearTimeout(computerTimer);
-  computerTimer = setTimeout(async () => {
-    if (!game || game.id !== gameID || game.status !== "playing" || game.turn !== game.computerMark) return;
-    try {
-      game = await request("/api/games/" + game.id + "/computer-move", { method: "POST", body: "{}" });
-      renderGame();
-    } catch (error) { $("#hint").textContent = error.message; }
+  if (!computerTurn() || setupModal.open || pending || needsSync) return;
+  const current = game;
+  computerTimer = setTimeout(() => {
+    if (game === current && !setupModal.open) return action("computer-move");
   }, 3000);
 }
 
-async function rematch() {
+function playMove(row, col) {
+  if (game.status !== "playing" || game.turn !== game.playerMark || game.board[row][col]) return;
+  return action("moves", { row, col });
+}
+
+// A lost response may follow a committed move. Read the board before
+// accepting more input, and discard results superseded by a new game.
+async function action(name, data) {
+  if (pending || setupModal.open || (needsSync && name !== "sync")) return;
+  clearTimeout(computerTimer);
+  const token = {};
+  pending = token;
+  const path = "/api/games/" + game.id;
+  $("#retry").hidden = true;
+  $("#rematch-button").disabled = true;
+  showError("#result-error");
+  for (const cell of board.children) cell.disabled = true;
+  let message = "";
+  let next;
   try {
-    const difficulty = game.difficulty;
-    clearTimeout(computerTimer);
-    game = await request("/api/games/" + game.id + "/restart", { method: "POST", body: "{}" });
-    game.difficulty = difficulty;
-    resultModal.close();
-    countedGame = null;
-    renderGame();
-  } catch (error) { $("#hint").textContent = error.message; }
+    if (name !== "sync") {
+      try {
+        next = await post(path + "/" + name, data);
+      } catch (error) {
+        if (pending !== token) return;
+        message = error.message;
+      }
+    }
+    if (!next) next = await request(path);
+    if (pending !== token) return;
+    if (next.turn !== game.turn || next.status !== game.status) message = "";
+    if (game.status === "complete" && next.status === "playing") {
+      countedGame = null;
+      resultModal.close();
+    }
+    game = next;
+    needsSync = false;
+  } catch (error) {
+    if (pending !== token) return;
+    needsSync = true;
+    message = error.message + " Retry or start a new game.";
+  } finally {
+    if (pending === token) {
+      pending = null;
+      $("#rematch-button").disabled = false;
+      renderGame();
+      if (message) {
+        $("#hint").textContent = message;
+        if (resultModal.open) showError("#result-error", message);
+      }
+      $("#retry").hidden = !needsSync && !(message && computerTurn());
+      if ($("#retry").hidden) scheduleComputerMove();
+    }
+  }
+}
+
+function openSetup() {
+  clearTimeout(computerTimer);
+  showError("#setup-error");
+  setupModal.showModal();
 }
 
 $("#setup-form").addEventListener("submit", startGame);
-$("#new-game-button").addEventListener("click", () => { clearTimeout(computerTimer); setupModal.showModal(); });
-$("#change-settings").addEventListener("click", () => { resultModal.close(); setupModal.showModal(); });
-$("#rematch-button").addEventListener("click", rematch);
+$("#new-game-button").addEventListener("click", openSetup);
+$("#change-settings").addEventListener("click", () => { resultModal.close(); openSetup(); });
+setupModal.addEventListener("cancel", event => {
+  if (starting) event.preventDefault();
+});
+setupModal.addEventListener("close", () => {
+  if (setupModal.open) return;
+  if (game?.status === "complete") finishMatch();
+  else if ($("#retry").hidden) scheduleComputerMove();
+});
+$("#retry").addEventListener("click", () => action(needsSync ? "sync" : "computer-move"));
+$("#rematch-button").addEventListener("click", () => action(needsSync ? "sync" : "restart"));
 $("#reset-stats").addEventListener("click", () => { stats = { ...defaultStats }; saveStats(); });
 renderStats();
 setupModal.showModal();
