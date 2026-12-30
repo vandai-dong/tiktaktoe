@@ -48,3 +48,7 @@ The browser calls a server-authoritative JSON API:
 Move requests require integer `row` and `col` fields indexed from zero. Errors use `{"error":"message"}`. Invalid input returns 400, missing or expired games return 404 and unsupported methods return 405.
 
 Games are held in memory and disappear when the server restarts. Successful reads and moves reset the idle timeout. Expired games are inaccessible immediately and reclaimed on the next minute sweep.
+
+## Browser logic tests
+
+Run `node --test tests/app.test.cjs` with Node.js 22 or newer. The tests run the browser script with simulated DOM events, timers and network responses. No packages are required.
