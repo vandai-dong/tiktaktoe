@@ -139,3 +139,28 @@ func TestConcurrentGames(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+func TestOptionalActionBody(t *testing.T) {
+	h := testAPI()
+	path := create(t, h)
+	for _, body := range []string{"null", `{"unexpected":true}`, "{} {}", "{"} {
+		if w := call(h, path+"/restart", body); w.Code != 400 {
+			t.Errorf("restart with %q: got %d", body, w.Code)
+		}
+	}
+	for _, action := range []string{"restart", "computer-move"} {
+		if action == "computer-move" {
+			if w := call(h, path+"/moves", `{"row":0,"col":0}`); w.Code != 200 {
+				t.Fatal(w.Body)
+			}
+		}
+		req := httptest.NewRequest("POST", path+"/"+action, strings.NewReader(""))
+		req.ContentLength = -1
+		req.TransferEncoding = []string{"chunked"}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		if w.Code != 200 {
+			t.Errorf("%s with empty stream: %d %s", action, w.Code, w.Body)
+		}
+	}
+}

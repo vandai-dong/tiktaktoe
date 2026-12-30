@@ -53,8 +53,7 @@ func New(s *service.Service) http.Handler {
 			}
 			g, err = s.Move(id, *move.Row, *move.Col)
 		case "computer-move", "restart":
-			var body *struct{}
-			if r.Body != http.NoBody && (decodeJSON(r, &body) != nil || body == nil) {
+			if !emptyActionBody(r) {
 				writeError(w, 400, "expected an empty object")
 				return
 			}
