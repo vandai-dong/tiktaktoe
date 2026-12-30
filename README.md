@@ -4,10 +4,10 @@ A playful, responsive Tic-Tac-Toe web game powered by a small Go server. Challen
 
 ## Run it
 
-Install [Go](https://go.dev/dl/) 1.18 or newer, then from this directory run:
+Install [Go](https://go.dev/dl/) 1.26 or newer (tested with Go 1.27.5), then from this directory run:
 
 ```sh
-go run game.go
+go run ./cmd/server
 ```
 
 Open [http://localhost:8080](http://localhost:8080) in a browser.
@@ -16,7 +16,16 @@ Run the game-rule tests with:
 
 ```sh
 go test ./...
+go test -race ./...
+go test -cover ./internal/engine
+go vet ./...
 ```
+
+Set `ADDR` (default `:8080`) and `GAME_TTL` (default `1h`, a positive Go duration) to override the listener and idle timeout. Run from the repository root so the server can find `static/`. Interrupt or SIGTERM allows up to ten seconds for requests to finish.
+
+## Architecture
+
+The [modular monolith](docs/decisions/001-modular-monolith.md) uses one Go process. The server wires HTTP handlers to a game service. The engine owns rules and AI. The in-memory repository serializes changes per game and returns deep copies so network I/O never holds a game lock.
 
 ## How it works
 
@@ -30,9 +39,12 @@ go test ./...
 
 The browser calls a server-authoritative JSON API:
 
+- `GET /api/games/{id}` returns the current board for recovery after a lost response.
 - `POST /api/games` creates a game.
 - `POST /api/games/{id}/moves` submits a player move.
 - `POST /api/games/{id}/computer-move` makes the computer move; the browser calls it after a three-second thinking delay.
 - `POST /api/games/{id}/restart` resets a game with the same settings.
 
-Games are held in memory and disappear when the server restarts.
+Move requests require integer `row` and `col` fields indexed from zero. Errors use `{"error":"message"}`. Invalid input returns 400, missing or expired games return 404 and unsupported methods return 405.
+
+Games are held in memory and disappear when the server restarts. Successful reads and moves reset the idle timeout. Expired games are inaccessible immediately and reclaimed on the next minute sweep.
