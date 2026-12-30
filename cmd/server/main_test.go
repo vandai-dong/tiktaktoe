@@ -1,0 +1,70 @@
+package main
+
+import (
+	"bufio"
+	"context"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+)
+
+type pipeListener struct {
+	net.Conn
+	accepted bool
+	closed   chan struct{}
+}
+
+func (l *pipeListener) Accept() (net.Conn, error) {
+	if !l.accepted {
+		l.accepted = true
+		return l.Conn, nil
+	}
+	<-l.closed
+	return nil, net.ErrClosed
+}
+func (l *pipeListener) Close() error   { close(l.closed); return nil }
+func (l *pipeListener) Addr() net.Addr { return l.LocalAddr() }
+
+func TestServerAndShutdown(t *testing.T) {
+	t.Chdir("../..")
+	t.Setenv("GAME_TTL", "-1s")
+	if _, err := loadConfig(); err == nil {
+		t.Fatal("negative ttl")
+	}
+	t.Setenv("GAME_TTL", "2h")
+	t.Setenv("ADDR", "")
+	c, err := loadConfig()
+	if err != nil || c.ttl != 2*time.Hour || c.addr != ":8080" {
+		t.Fatal(c, err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	client, server := net.Pipe()
+	defer client.Close()
+	client.SetDeadline(time.Now().Add(5 * time.Second))
+	done := make(chan error, 1)
+	go func() { done <- serve(ctx, &pipeListener{Conn: server, closed: make(chan struct{})}, c) }()
+	fmt.Fprint(client, "GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+	resp, err := http.ReadResponse(bufio.NewReader(client), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	data, err := io.ReadAll(resp.Body)
+	if err != nil || resp.StatusCode != 200 || !strings.Contains(string(data), "Tic-Tac-Glow") {
+		t.Fatal(resp.Status, err)
+	}
+	cancel()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("server did not stop")
+	}
+}
