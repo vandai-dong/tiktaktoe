@@ -31,6 +31,7 @@
           </div>
           <div class="board" id="board" aria-label="Tic-tac-toe board"></div>
           <p class="hint" id="hint">Set up a game to begin.</p>
+          <button class="text-button" id="retry" type="button" hidden>Retry</button>
         </section>
       </section>
     </main>
@@ -43,13 +44,14 @@
         <fieldset><legend>Your mark</legend><div class="choice-row"><label><input type="radio" name="mark" value="X" checked />X</label><label><input type="radio" name="mark" value="O" />O</label></div></fieldset>
         <fieldset><legend>First move</legend><div class="choice-row"><label><input type="radio" name="first" value="player" checked />Me</label><label><input type="radio" name="first" value="computer" />Computer</label></div></fieldset>
         <fieldset><legend>Computer</legend><div class="choice-row"><label><input type="radio" name="difficulty" value="easy" />Easy</label><label><input type="radio" name="difficulty" value="hard" checked />Hard</label></div></fieldset>
-        <button class="primary-button" type="submit">Start game <span>→</span></button>
+        <div id="setup-error" role="alert" hidden></div>
+        <button class="primary-button" id="start" type="submit">Start game <span>→</span></button>
       </form>
     </dialog>
 
     <dialog class="result-modal" id="result-modal">
-      <section class="result-card"><span class="result-icon" id="result-icon">✦</span><p class="eyebrow" id="result-eyebrow">Match complete</p><h2 id="result-title">You win!</h2><p id="result-copy">A beautiful line. Play again?</p><div class="result-actions"><button class="primary-button" id="rematch-button" type="button">Rematch <span>↻</span></button><button class="text-button" id="change-settings" type="button">Change settings</button></div></section>
+      <section class="result-card"><span class="result-icon" id="result-icon">✦</span><p class="eyebrow" id="result-eyebrow">Match complete</p><h2 id="result-title">You win!</h2><p id="result-copy">A beautiful line. Play again?</p><div id="result-error" role="alert" hidden></div><div class="result-actions"><button class="primary-button" id="rematch-button" type="button">Rematch <span>↻</span></button><button class="text-button" id="change-settings" type="button">Change settings</button></div></section>
     </dialog>
-    <script src="app.js?v=2"></script>
+    <script src="app.js?v=3"></script>
   </body>
 </html>
