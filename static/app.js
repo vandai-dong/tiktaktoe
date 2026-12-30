@@ -30,7 +30,11 @@ function renderStats() {
 async function request(path, options = {}) {
   const response = await fetch(path, { signal: AbortSignal.timeout(15000), headers: { "Content-Type": "application/json" }, ...options });
   const body = await response.json();
-  if (!response.ok) throw new Error(body.error || "Something went wrong. Try again.");
+  if (!response.ok) {
+    const error = new Error(body.error || "Something went wrong. Try again.");
+    error.status = response.status;
+    throw error;
+  }
   return body;
 }
 
@@ -58,7 +62,7 @@ function renderGame() {
   $("#status").textContent = game.status === "complete" ? resultHeading() : playerTurn ? "Your move." : "Computer thinking…";
   $("#hint").textContent = game.status === "complete" ? "Ready for another round?" : playerTurn ? "Pick an open square." : "The computer is choosing a square…";
 
-  if (game.status === "complete" && !setupModal.open) finishMatch();
+  if (game.status === "complete") finishMatch();
 }
 
 function resultHeading() {
@@ -74,6 +78,7 @@ function finishMatch() {
     else { stats.losses += 1; stats.streak = 0; }
     saveStats();
   }
+  if (setupModal.open) return;
   $("#result-title").textContent = resultHeading();
   $("#result-eyebrow").textContent = game.winner === game.playerMark ? "Spotlight moment" : "Match complete";
   $("#result-copy").textContent = game.winner === game.playerMark ? "That was a gorgeous line. Keep the streak going?" : game.winner === "draw" ? "Perfectly matched. Want to break the tie?" : "A rematch is the best kind of comeback.";
@@ -134,7 +139,7 @@ function scheduleComputerMove() {
 }
 
 function playMove(row, col) {
-  if (game.status !== "playing" || game.turn !== game.playerMark || game.board[row][col]) return;
+  if (game?.status !== "playing" || game.turn !== game.playerMark || game.board[row][col]) return;
   return action("moves", { row, col });
 }
 
@@ -172,8 +177,19 @@ async function action(name, data) {
     needsSync = false;
   } catch (error) {
     if (pending !== token) return;
-    needsSync = true;
-    message = error.message + " Retry or start a new game.";
+    if (error.status === 404) {
+      // The server has discarded this game. Keep the final board disabled.
+      game = null;
+      needsSync = false;
+      resultModal.close();
+      $("#turn-indicator").textContent = "–";
+      $("#turn-indicator").setAttribute("aria-label", "Game unavailable");
+      $("#status").textContent = "Game unavailable.";
+      message = "Start a new game to continue.";
+    } else {
+      needsSync = true;
+      message = error.message + " Retry or start a new game.";
+    }
   } finally {
     if (pending === token) {
       pending = null;
