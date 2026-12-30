@@ -38,6 +38,7 @@ function fixture() {
       calls.push(path);
       const body = await replies.shift();
       if (!body) throw new Error("offline");
+      if (body.status === 404) return { ok: false, status: 404, json: async () => body };
       return { ok: true, json: async () => body };
     },
   });
@@ -138,4 +139,33 @@ test("reopening results does not count a win twice", async () => {
   assert.equal(ui.get("#wins").textContent, 1);
   await ui.get("#rematch-button").fire();
   assert.equal(ui.get("#result-modal").open, false);
+});
+
+test("a result received during setup counts even if a new game starts", async () => {
+  const ui = fixture();
+  ui.replies.push(state(), { ...state(), status: "complete", winner: "X" }, state("X", "b"));
+  await ui.start();
+  const move = ui.move();
+  ui.get("#new-game-button").fire();
+  await move;
+  assert.equal(ui.get("#result-modal").open, false);
+  await ui.start();
+  assert.equal(ui.get("#wins").textContent, 1);
+});
+
+test("an expired computer turn cannot be retried or rescheduled", async () => {
+  const ui = fixture();
+  ui.replies.push(state(), state("O"), null, { status: 404, error: "game not found" });
+  await ui.start();
+  await ui.move();
+  await ui.tick();
+  assert.equal(ui.get("#retry").hidden, true);
+  assert.match(ui.get("#status").textContent, /unavailable/i);
+  ui.get("#new-game-button").fire();
+  ui.get("#setup-modal").close();
+  assert.equal(ui.timers.size, 0);
+  ui.get("#new-game-button").fire();
+  ui.replies.push(state("X", "b"));
+  await ui.start();
+  assert.equal(ui.get("#board").children[0].disabled, false);
 });
