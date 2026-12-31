@@ -45,10 +45,14 @@ func TestServerAndShutdown(t *testing.T) {
 	defer cancel()
 	client, server := net.Pipe()
 	defer client.Close()
-	client.SetDeadline(time.Now().Add(5 * time.Second))
+	if err := client.SetDeadline(time.Now().Add(5 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
 	done := make(chan error, 1)
 	go func() { done <- serve(ctx, &pipeListener{Conn: server, closed: make(chan struct{})}, c) }()
-	fmt.Fprint(client, "GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+	if _, err := fmt.Fprint(client, "GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"); err != nil {
+		t.Fatal(err)
+	}
 	resp, err := http.ReadResponse(bufio.NewReader(client), nil)
 	if err != nil {
 		t.Fatal(err)
