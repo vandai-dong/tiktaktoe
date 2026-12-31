@@ -54,18 +54,49 @@ Wins, losses, draws and streaks stay in the browser tab’s session storage. The
 
 ## Architecture
 
-The [modular monolith](docs/decisions/001-modular-monolith.md) serves the browser assets and JSON API from one Go process.
+Tic-Tac-Glow runs as a [modular monolith](docs/decisions/001-modular-monolith.md). One Go process serves the web app and validates every move. Only the score and streak stay in the browser between matches.
 
 ```mermaid
 flowchart TD
-    Browser["Browser"] --> HTTP["HTTP handlers"]
-    HTTP --> Service["Game service"]
-    Service --> Engine["Game rules and AI"]
-    Service --> Repository["Repository interface"]
-    Repository --> Memory["In-memory store"]
+    subgraph client["Browser"]
+        UI["Game UI · static/app.js"] -->|Scores and streak| Session["Session storage"]
+    end
+    subgraph server["Go server · cmd/server"]
+        HTTP["HTTP routing · internal/httpapi"] -->|Page and assets| Files["HTML, CSS and JavaScript · static/"]
+        HTTP -->|Game requests| Service["Game service · internal/service"]
+        Service -->|Rules and computer moves| Engine["Game engine · internal/engine"]
+        Service -->|Insert or update| Repo["Repository interface"]
+        Store["In-memory store · internal/memory"] -.->|Implements| Repo
+    end
+    UI -->|HTTP requests| HTTP
 ```
 
-The store serializes updates to the same game while allowing different games to progress independently. Handlers write responses from snapshots after releasing the game lock. If a move response is lost, the browser reads the current board before accepting another move.
+### How a move is processed
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant H as HTTP handler
+    participant S as Game service
+    participant M as In-memory store
+    participant E as Game engine
+    B->>H: POST /api/games/{id}/moves
+    H->>S: Submit decoded row and column
+    S->>M: Update game by ID with a move callback
+    activate M
+    M->>M: Lock this game and check expiry
+    M->>E: Apply move to a copy
+    E-->>M: Valid move and updated board
+    M->>M: Save state, renew timeout and unlock
+    deactivate M
+    M-->>S: Independent snapshot
+    S-->>H: Updated game
+    H-->>B: JSON response
+```
+
+The diagram follows a successful move. Invalid moves leave the stored board unchanged. Each game has its own lock, so other matches can progress while the engine evaluates a move. The handler sends the response after the lock is released.
+
+If the response is lost, the browser fetches the current board before accepting another move. The in-memory store belongs to one process, so restarting the server clears active matches.
 
 ## JSON API
 
