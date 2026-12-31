@@ -1,0 +1,68 @@
+name: CI
+on: pull_request
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.x'
+          cache: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: make build test test-race coverage
+      - uses: actions/upload-artifact@v6
+        with:
+          name: coverage
+          path: |
+            coverage.out
+            coverage.html
+          if-no-files-found: error
+      - run: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
+      - run: make lint
+
+  dependencies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.x'
+          cache: false
+      - run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - run: make docker-up
+      - name: Check runtime identity, static files and game API
+        run: |
+          test "$(docker compose exec -T game id -u)" = 10001
+          curl -fsS http://127.0.0.1:8080/ | grep -q Tic-Tac-Glow
+          curl -fsS http://127.0.0.1:8080/api/games \
+            -H 'Content-Type: application/json' \
+            -d '{"size":3,"playerMark":"X","first":"player","difficulty":"easy"}' |
+            jq -e '.id and .status == "playing" and .turn == "X"'
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: tiktaktoe:local
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+      - if: failure()
+        run: docker compose logs
+      - if: always()
+        run: make docker-down

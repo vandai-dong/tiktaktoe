@@ -52,3 +52,26 @@ Games are held in memory and disappear when the server restarts. Successful read
 ## Browser logic tests
 
 Run `node --test tests/app.test.cjs` with Node.js 22 or newer. The tests run the browser script with simulated DOM events, timers and network responses. No packages are required.
+
+## Docker quick start
+
+Install Docker with Compose v2. From a fresh checkout run `docker compose up --build --detach --wait` and open [localhost:8080](http://localhost:8080). Stop and remove the container with `docker compose down`. Games live in memory and disappear on shutdown.
+
+Optionally copy `.env.example` to `.env` before startup. Set `PORT` to change the loopback host port and `GAME_TTL` to a positive duration such as `30m`. The container stays on port 8080 for its health check, which requests the home page. The runtime image contains the compiled server and static files, runs as UID 10001 and needs no credentials. Keep local secrets out of Git and the image.
+
+## Development checks
+
+With Make, Go, Node.js 24 and golangci-lint v2 installed, use these targets from the repository root.
+
+| Target | Purpose |
+| --- | --- |
+| `make dev` | Run the Go server directly |
+| `make build` | Compile to `bin/server` |
+| `make test` | Run Go and browser logic tests |
+| `make test-race` | Check Go tests for data races |
+| `make lint` | Check gofmt, go vet and golangci-lint |
+| `make coverage` | Generate coverage.out and coverage.html |
+| `make docker-up` | Build and wait for a healthy container |
+| `make docker-down` | Stop and remove the Compose service |
+
+Pull requests run these checks alongside the Chrome gameplay test. Download the coverage artifact from the CI run to inspect individual lines. The container check verifies the runtime UID, home page and game creation. Review govulncheck findings and fixable high or critical Trivy findings before merging.
