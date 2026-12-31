@@ -23,7 +23,9 @@ func TestHardComputerTakesImmediateWinAndBlock(t *testing.T) {
 func TestComputerFirstMovePlacesAMark(t *testing.T) {
 
 	g := &Game{Size: 3, Board: emptyBoard(3), PlayerMark: "X", Computer: "O", Difficulty: easy, First: "computer", Turn: "O", Status: "playing"}
-	g.ComputerMove()
+	if err := g.ComputerMove(); err != nil {
+		t.Fatal(err)
+	}
 	if len(availableMoves(g.Board)) != 8 {
 		t.Fatal("expected computer to make an opening move")
 	}
