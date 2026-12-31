@@ -1,1 +1,10 @@
 /ROADMAP.md
+.env
+.env.*
+!.env.example
+/bin/
+/coverage.out
+/coverage.html
+/node_modules/
+*.pem
+*.key
