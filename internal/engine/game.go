@@ -54,7 +54,7 @@ func (g *Game) Restart() {
 	g.Status, g.Winner, g.Turn = "playing", "", g.PlayerMark
 	if g.First == "computer" {
 		g.Turn = g.Computer
-		g.ComputerMove()
+		g.placeComputerMark()
 	}
 }
 
@@ -108,6 +108,11 @@ func (g *Game) ComputerMove() error {
 	if g.Status != "playing" || g.Turn != g.Computer {
 		return errors.New("no computer turn pending")
 	}
+	g.placeComputerMark()
+	return nil
+}
+
+func (g *Game) placeComputerMark() {
 	var row, col int
 	if g.Difficulty == hard {
 		row, col = hardMove(g)
@@ -119,7 +124,6 @@ func (g *Game) ComputerMove() error {
 	if g.Status == "playing" {
 		g.Turn = g.PlayerMark
 	}
-	return nil
 }
 func finishIfNeeded(g *Game, mark string) {
 	if hasWon(g.Board, mark) {
