@@ -11,7 +11,9 @@ func TestIsolationAndExpiry(t *testing.T) {
 	s := New(time.Hour)
 	for _, id := range []string{"a", "b"} {
 		g, _ := engine.New(id, engine.Settings{Size: 3, PlayerMark: "X", First: "player", Difficulty: "easy"})
-		s.Insert(g)
+		if err := s.Insert(g); err != nil {
+			t.Fatal(err)
+		}
 	}
 	a := s.games["a"]
 	a.mu.Lock()
@@ -45,5 +47,20 @@ func TestIsolationAndExpiry(t *testing.T) {
 	s.Sweep()
 	if len(s.games) != 1 || s.games["a"] == nil {
 		t.Fatal("incorrect cleanup")
+	}
+}
+
+func TestCapacityRestoredAfterSweep(t *testing.T) {
+	s := NewWithCapacity(time.Hour, 1)
+	if err := s.Insert(&engine.Game{ID: "a"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Insert(&engine.Game{ID: "b"}); err != service.ErrFull {
+		t.Fatal(err)
+	}
+	s.games["a"].expires = time.Now()
+	s.Sweep()
+	if err := s.Insert(&engine.Game{ID: "b"}); err != nil {
+		t.Fatal(err)
 	}
 }
