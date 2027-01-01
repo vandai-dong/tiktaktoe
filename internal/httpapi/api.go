@@ -9,6 +9,7 @@ import (
 )
 
 func New(s *service.Service) http.Handler {
+	limits := newLimits()
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/games", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
@@ -20,7 +21,11 @@ func New(s *service.Service) http.Handler {
 			writeError(w, 400, err.Error())
 			return
 		}
+		if !limits.acquire(w) {
+			return
+		}
 		g, err := s.Create(settings)
+		limits.release()
 		respond(w, http.StatusCreated, g, err)
 	})
 	mux.HandleFunc("/api/games/{id}", func(w http.ResponseWriter, r *http.Request) {
@@ -57,11 +62,15 @@ func New(s *service.Service) http.Handler {
 				writeError(w, 400, "expected an empty object")
 				return
 			}
+			if !limits.acquire(w) {
+				return
+			}
 			if r.PathValue("action") == "restart" {
 				g, err = s.Restart(id)
 			} else {
 				g, err = s.ComputerMove(id)
 			}
+			limits.release()
 		default:
 			writeError(w, 404, "game route not found")
 			return
@@ -70,7 +79,7 @@ func New(s *service.Service) http.Handler {
 	})
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) { writeError(w, 404, "game route not found") })
 	mux.Handle("/", http.FileServer(http.Dir("static")))
-	return withHeaders(mux)
+	return withHeaders(limits.wrap(mux))
 }
 
 func respond(w http.ResponseWriter, status int, g *engine.Game, err error) {
@@ -79,6 +88,9 @@ func respond(w http.ResponseWriter, status int, g *engine.Game, err error) {
 		writeJSON(w, status, g)
 	case errors.Is(err, service.ErrNotFound):
 		writeError(w, 404, err.Error())
+	case errors.Is(err, service.ErrFull):
+		w.Header().Set("Retry-After", "60")
+		writeError(w, 503, err.Error())
 	case errors.Is(err, service.ErrInternal):
 		writeError(w, 500, err.Error())
 	default:

@@ -8,12 +8,13 @@ import (
 )
 
 var ErrNotFound = errors.New("game not found")
+var ErrFull = errors.New("game capacity reached")
 var ErrInternal = errors.New("could not create a game")
 
 // Repository owns stored games. Update serializes a transition for one ID,
 // commits only on success and returns an independent snapshot.
 type Repository interface {
-	Insert(*engine.Game)
+	Insert(*engine.Game) error
 	Update(string, func(*engine.Game) error) (*engine.Game, error)
 }
 
@@ -29,7 +30,9 @@ func (s *Service) Create(settings engine.Settings) (*engine.Game, error) {
 	if err != nil {
 		return nil, err
 	}
-	s.repo.Insert(g.Clone())
+	if err := s.repo.Insert(g.Clone()); err != nil {
+		return nil, err
+	}
 	return g, nil
 }
 func (s *Service) Move(id string, row, col int) (*engine.Game, error) {

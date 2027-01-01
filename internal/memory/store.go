@@ -15,17 +15,26 @@ type entry struct {
 }
 
 type Store struct {
-	mu    sync.RWMutex
-	games map[string]*entry
-	ttl   time.Duration
+	mu       sync.RWMutex
+	games    map[string]*entry
+	ttl      time.Duration
+	capacity int
 }
 
-func New(ttl time.Duration) *Store { return &Store{games: make(map[string]*entry), ttl: ttl} }
+func New(ttl time.Duration) *Store { return NewWithCapacity(ttl, 10000) }
 
-func (s *Store) Insert(g *engine.Game) {
+func NewWithCapacity(ttl time.Duration, capacity int) *Store {
+	return &Store{capacity: capacity, games: make(map[string]*entry), ttl: ttl}
+}
+
+func (s *Store) Insert(g *engine.Game) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if len(s.games) >= s.capacity {
+		return service.ErrFull
+	}
 	s.games[g.ID] = &entry{game: g, expires: time.Now().Add(s.ttl)}
+	return nil
 }
 
 func (s *Store) Update(id string, change func(*engine.Game) error) (*engine.Game, error) {
