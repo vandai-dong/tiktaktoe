@@ -14,7 +14,7 @@ services:
 
   # Optional local database. The game still uses memory until the repository lands.
   postgres:
-    image: postgres:17-alpine
+    image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
     profiles: [db]
     environment:
       POSTGRES_DB: tiktaktoe
