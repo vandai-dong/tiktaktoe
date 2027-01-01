@@ -11,3 +11,24 @@ services:
     security_opt:
       - no-new-privileges:true
     stop_grace_period: 15s
+
+  # Optional local database. The game still uses memory until the repository lands.
+  postgres:
+    image: postgres:17-alpine
+    profiles: [db]
+    environment:
+      POSTGRES_DB: tiktaktoe
+      POSTGRES_USER: game
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "game", "-d", "tiktaktoe"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  pgdata:

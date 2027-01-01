@@ -75,3 +75,19 @@ With Make, Go, Node.js 24 and golangci-lint v2 installed, use these targets from
 | `make docker-down` | Stop and remove the Compose service |
 
 Pull requests run these checks alongside the Chrome gameplay test. Download the coverage artifact from the CI run to inspect individual lines. The container check verifies the runtime UID, home page and game creation. Review govulncheck findings and fixable high or critical Trivy findings before merging.
+
+## PostgreSQL development
+
+The optional database profile prepares storage for the next backend change. Gameplay still uses memory. Install Goose v3 and start a local database with a private password saved in your ignored .env file as POSTGRES_PASSWORD. Keep the same password for the lifetime of the volume.
+
+```sh
+docker compose up -d --wait postgres
+# Export the same POSTGRES_PASSWORD in this shell first.
+export PGPASSWORD="${POSTGRES_PASSWORD:?set the database password}"
+goose -dir db/migrations postgres "host=127.0.0.1 port=${POSTGRES_PORT:-5432} user=game dbname=tiktaktoe sslmode=disable" up
+docker compose --profile db down
+```
+
+Use the same POSTGRES_PORT in Compose and your shell if overriding 5432. The named volume survives shutdown. Goose down drops the tables and their history. Test migrations on a disposable database with `bash test-schema.sh` (Docker Compose v2 and Go required).
+
+Each rematch gets a new game ID. Moves use one-based ply numbers and zero-based coordinates. The engine owns board contents, win detection and turn order. The database enforces participant membership, unique cells and move numbers, and board bounds. The next repository change will update the snapshot and insert the move together, checking the previous version.
