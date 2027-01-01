@@ -40,7 +40,7 @@ Defaults work without a configuration file. For Compose, copy [.env.example](.en
 | Variable | Default | Applies to | Purpose |
 | --- | --- | --- | --- |
 | `PORT` | `8080` | Compose | Host port mapped to the container |
-| `ADDR` | `:8080` | Direct Go run | Listen address and port |
+| `ADDR` | `127.0.0.1:8080` | Direct Go run | Listen address and port |
 | `GAME_TTL` | `1h` | Both | Idle timeout as a positive Go duration |
 
 ## Gameplay
