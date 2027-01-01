@@ -118,13 +118,13 @@ curl -sS http://localhost:8080/api/games/GAME_ID/moves \
 | GET | `/api/games/{id}` | Read the current board and turn |
 | POST | `/api/games/{id}/moves` | Play a move using zero-based integer coordinates |
 | POST | `/api/games/{id}/computer-move` | Play the computer’s turn after the browser’s three-second delay |
-| POST | `/api/games/{id}/restart` | Reset the board with the same settings |
+| POST | `/api/games/{id}/restart` | Reset the board with the same ID and settings |
 
 The last two endpoints accept an empty body or `{}`. Errors use `{"error":"message"}`. Invalid input returns 400, missing or expired games return 404, and unsupported methods return 405.
 
 ## Development
 
-Use Make from the repository root. The Go and browser logic tests run with Go and Node.js 22 or newer. CI uses Go 1.27, Node.js 24 and golangci-lint v2.16.0.
+Use Make from the repository root. The Go and browser logic tests run with Go and Node.js 22 or newer. The quality and dependency jobs use Go 1.27.x. The gameplay job reads the Go version from `go.mod` (currently 1.26). The quality and gameplay jobs use Node.js 24. The quality job runs golangci-lint v2.16.0.
 
 | Target | Purpose |
 | --- | --- |
@@ -141,7 +141,7 @@ Run just the browser logic tests with `node --test tests/app.test.cjs`. They sim
 
 ## Pull request checks
 
-Pull requests targeting `master` must be up to date and pass all four GitHub Actions checks.
+Pull requests targeting `master` must be up to date and pass the required GitHub Actions checks.
 
 | Check | What it verifies |
 | --- | --- |
