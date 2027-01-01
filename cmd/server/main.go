@@ -34,7 +34,14 @@ func main() {
 
 func serve(ctx context.Context, listener net.Listener, c config) error {
 	store := memory.New(c.ttl)
-	server := &http.Server{Handler: httpapi.New(service.New(store)), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second}
+	server := &http.Server{
+		Handler:           httpapi.New(service.New(store)),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      15 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    16 << 10,
+	}
 	done := make(chan error, 1)
 	go func() { done <- server.Serve(listener) }()
 	ticker := time.NewTicker(time.Minute)

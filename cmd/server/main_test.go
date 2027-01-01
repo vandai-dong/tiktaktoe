@@ -38,7 +38,7 @@ func TestServerAndShutdown(t *testing.T) {
 	t.Setenv("GAME_TTL", "2h")
 	t.Setenv("ADDR", "")
 	c, err := loadConfig()
-	if err != nil || c.ttl != 2*time.Hour || c.addr != ":8080" {
+	if err != nil || c.ttl != 2*time.Hour || c.addr != "127.0.0.1:8080" {
 		t.Fatal(c, err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
@@ -78,5 +78,14 @@ func TestServerAndShutdown(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("server did not stop")
+	}
+}
+
+func TestListenOverride(t *testing.T) {
+	t.Setenv("ADDR", ":8080")
+	t.Setenv("GAME_TTL", "")
+	c, err := loadConfig()
+	if err != nil || c.addr != ":8080" {
+		t.Fatal(c, err)
 	}
 }
