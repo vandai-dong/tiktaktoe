@@ -100,16 +100,20 @@ If the response is lost, the browser fetches the current board before accepting 
 
 ## JSON API
 
+Each game requires its own HttpOnly session cookie for reads and actions. Browsers send it automatically. Serve public traffic over HTTPS and enforce Secure cookies at the proxy when terminating TLS there.
+
 With the server running, create a game and copy the returned `id` into the second command in place of `GAME_ID`. The move places X in the centre.
 
 ```sh
-curl -sS http://localhost:8080/api/games \
+jar=$(mktemp)
+curl -sS -c "$jar" http://localhost:8080/api/games \
   -H 'Content-Type: application/json' \
   -d '{"size":3,"playerMark":"X","first":"player","difficulty":"hard"}'
 
-curl -sS http://localhost:8080/api/games/GAME_ID/moves \
+curl -sS -b "$jar" http://localhost:8080/api/games/GAME_ID/moves \
   -H 'Content-Type: application/json' \
   -d '{"row":1,"col":1}'
+rm -f "$jar"
 ```
 
 | Method | Endpoint | Behaviour |
