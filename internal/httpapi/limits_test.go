@@ -45,7 +45,7 @@ func TestBusy(t *testing.T) {
 }
 
 func TestFullStoreStillAllowsMoves(t *testing.T) {
-	h := New(service.New(memory.NewWithCapacity(time.Hour, 1)))
+	h := withCookies(New(service.New(memory.NewWithCapacity(time.Hour, 1))))
 	path := create(t, h)
 	w := call(h, "/api/games", `{"size":3,"first":"player","difficulty":"easy","playerMark":"X"}`)
 	if w.Code != 503 {

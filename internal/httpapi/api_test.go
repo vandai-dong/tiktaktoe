@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-func testAPI() http.Handler { return New(service.New(memory.New(time.Hour))) }
+func testAPI() http.Handler { return withCookies(New(service.New(memory.New(time.Hour)))) }
 func availableMoves(board [][]string) int {
 	n := 0
 	for _, row := range board {
