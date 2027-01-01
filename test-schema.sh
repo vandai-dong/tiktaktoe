@@ -20,11 +20,26 @@ goose up
 dc exec -T postgres psql -X -v ON_ERROR_STOP=1 -U game tiktaktoe <<'SQL'
 DO $$
 DECLARE
+    invalid_board jsonb;
     original text := repeat('a', 32);
     replay text := repeat('b', 32);
 BEGIN
     INSERT INTO games (id, size, difficulty, first_mark, board, turn, expires_at)
     VALUES (original, 3, 'easy', 'X', '[["X","",""],["","",""],["","",""]]', 'O', now() + interval '1 hour');
+    FOREACH invalid_board IN ARRAY ARRAY[
+        'null'::jsonb,
+        '[1,"zz",null]'::jsonb,
+        '[["",""],["","",""],["","",""]]'::jsonb,
+        '[["","","",""],["","",""],["","",""]]'::jsonb,
+        '[[null,"",""],["","",""],["","",""]]'::jsonb,
+        '[["Z","",""],["","",""],["","",""]]'::jsonb
+    ] LOOP
+        BEGIN
+            UPDATE games SET board = invalid_board WHERE id = original;
+            RAISE EXCEPTION 'accepted invalid board %', invalid_board;
+        EXCEPTION WHEN check_violation THEN NULL;
+        END;
+    END LOOP;
     INSERT INTO game_players VALUES (original, 'X', 'computer'), (original, 'O', 'guest');
     INSERT INTO moves VALUES (original, 3, 1, 'X', 0, 0);
     INSERT INTO games (id, rematch_of, size, difficulty, first_mark, board, turn, expires_at)
@@ -49,6 +64,11 @@ BEGIN
         RAISE EXCEPTION 'accepted out-of-bounds move';
     EXCEPTION WHEN check_violation THEN NULL;
     END;
+    INSERT INTO game_players VALUES (replay, 'O', 'guest');
+    INSERT INTO moves VALUES (replay, 3, 1, 'O', 0, 0);
+    IF (SELECT count(*) FROM moves WHERE ply = 1 AND game_id IN (original, replay)) <> 2 THEN
+        RAISE EXCEPTION 'rematch did not preserve both opening moves';
+    END IF;
     DELETE FROM games WHERE id = replay;
     IF (SELECT count(*) FROM moves WHERE game_id = original) <> 1 THEN
         RAISE EXCEPTION 'lost original history';
