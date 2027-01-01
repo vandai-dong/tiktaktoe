@@ -33,7 +33,7 @@ func main() {
 }
 
 func serve(ctx context.Context, listener net.Listener, c config) error {
-	store := memory.New(c.ttl)
+	store := memory.NewWithCapacity(c.ttl, c.maxGames)
 	server := &http.Server{
 		Handler:           httpapi.New(service.New(store)),
 		ReadHeaderTimeout: 5 * time.Second,

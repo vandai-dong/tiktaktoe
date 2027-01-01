@@ -89,3 +89,15 @@ func TestListenOverride(t *testing.T) {
 		t.Fatal(c, err)
 	}
 }
+
+func TestCapacityConfig(t *testing.T) {
+	t.Setenv("GAME_TTL", "")
+	t.Setenv("MAX_ACTIVE_GAMES", "0")
+	if _, err := loadConfig(); err == nil {
+		t.Fatal("zero capacity")
+	}
+	t.Setenv("MAX_ACTIVE_GAMES", "42")
+	if c, err := loadConfig(); err != nil || c.maxGames != 42 {
+		t.Fatal(c, err)
+	}
+}
